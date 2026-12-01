@@ -16,7 +16,7 @@
 //    partenaire. Le serveur filtre ; clé de cache distincte par (duo, espace, utilisateur).
 import type { CurrencyCode, IsoDate, IsoDateTime, MinorUnits, Uuid } from './duoBackend.contract.ts';
 
-export const ENVELOPE_CONTRACT_VERSION = '3.3.0-candidate';
+export const ENVELOPE_CONTRACT_VERSION = '3.4.0-candidate';
 export type EnvelopeScope = 'common' | 'personal';
 export type SyncStatus = 'fresh' | 'stale' | 'offline_cache';
 
@@ -138,12 +138,39 @@ export function envelopeCacheKey(s: Pick<EnvelopeListSnapshot, 'duoId' | 'scope'
 /** Motif de refus d'une écriture dans le cache (R2-02). */
 export type CacheRejection =
   | 'no_session' | 'session_changed' | 'purged_since_read' | 'membership_revoked'
-  | 'viewer_mismatch' | 'target_mismatch' | 'integrity_incident' | 'older_version';
+  | 'viewer_mismatch' | 'target_mismatch' | 'integrity_incident' | 'older_version'
+  /** R4-04 : même version, même instant serveur, contenu différent : rien n'est écrasé, l'entrée existante devient `stale`. */
+  | 'ambiguous_same_version'
+  /** R4-07 : lecture commencée AVANT un incident d'intégrité du duo : jamais réintroduite comme donnée actuelle. */
+  | 'superseded_by_incident';
+/** R4-02 : résultat d'écriture. `stored_stale` = écrite mais déjà périmée (invalidation reçue pendant la lecture) : la réponse
+ *  NE DOIT PAS être présentée comme fraîche. Utiliser `commitForDisplay` pour obtenir directement l'objet à afficher. */
+export type CommitResult = 'stored' | 'stored_stale' | CacheRejection;
+
+/** R4-04 : instant ISO 8601 → nanosecondes UTC (BigInt), sans perte (Date.parse tronque à la milliseconde et ignore
+ *  les microsecondes que PostgreSQL renvoie). Retourne null si le texte n'est pas un horodatage ISO complet avec fuseau. */
+export function exactInstant(iso: string): bigint | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(iso);
+  if (!m) return null;
+  // R4-LIM-04 : bornes des composantes du décalage (RFC 3339 time-numoffset : heures 00–23, minutes 00–59). Hors bornes → null
+  // (instant illisible ⇒ départage refusé, jamais d'instant fantaisiste). « -00:00 » reste accepté et vaut UTC.
+  if (m[8] !== 'Z' && (Number(m[10]) > 23 || Number(m[11]) > 59)) return null;
+  const [y, mo, d, h, mi, s] = m.slice(1, 7).map(Number);
+  const ms = Date.UTC(y, mo - 1, d, h, mi, s);
+  const chk = new Date(ms);
+  if (chk.getUTCFullYear() !== y || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== d || h > 23 || mi > 59 || s > 59) return null;
+  const frac = BigInt((m[7] ?? '').padEnd(9, '0') || '0');
+  const off = m[8] === 'Z' ? 0n : (m[9] === '-' ? -1n : 1n) * (BigInt(Number(m[10]) * 60 + Number(m[11])) * 60n * 1_000_000_000n);
+  return BigInt(ms) * 1_000_000n + frac - off;
+}
+const canonical = (s: EnvelopeListSnapshot) => JSON.stringify({ ...s, syncStatus: undefined });
 /** Ticket de lecture : obtenu AVANT l'appel réseau, présenté au retour. Il fige la session, l'époque de purge et l'épisode
  *  d'appartenance ; toute réponse dont le ticket est périmé est jetée (R2-02). */
 export interface ReadTicket {
   readonly sessionId: string; readonly viewerUserId: Uuid; readonly duoId: Uuid; readonly scope: EnvelopeScope;
   readonly epoch: number; readonly membershipEpoch: number;
+  /** C26-02 : nombre d'invalidations (snapshot.stale, operation.changed, member.changed) du duo connues au moment de beginRead. */
+  readonly invalidation?: number;
 }
 /** Cache client des instantanés (REV-04, R2-02).
  *  - Lié à UNE session à la fois (`openSession`). Changer de compte, se déconnecter, être révoqué : purge totale et nouvelle session.
@@ -156,6 +183,9 @@ export class EnvelopeCache {
   private session: { sessionId: string; viewerUserId: Uuid } | null = null;
   private epoch = 0;                                              // incrémentée à chaque purge, quelle qu'en soit la cause
   private readonly membership = new Map<Uuid, { epoch: number; revoked: boolean }>();   // par duo, pour la session courante
+  private readonly invalidations = new Map<Uuid, number>();                             // C26-02 : par duo, pour la session courante
+  /** R4-07 : duo en incident d'intégrité → valeur du compteur d'invalidation au moment de l'incident. */
+  private readonly incidents = new Map<Uuid, number>();
   private nextSession = 0;
 
   /** Ouvre (ou remplace) la session. Toute session précédente est fermée : purge totale, même si le compte est identique. */
@@ -167,7 +197,9 @@ export class EnvelopeCache {
     this.session = { sessionId, viewerUserId }; return sessionId;
   }
   /** Déconnexion, révocation de session, suppression de compte. */
-  closeSession(): void { this.session = null; this.purgeAll(); this.membership.clear(); }
+  closeSession(): void { this.session = null; this.purgeAll(); this.membership.clear(); this.invalidations.clear(); this.incidents.clear(); }
+  /** R4-07 : état d'intégrité connu du duo pour la session (l'écran affiche l'incident, sans montant réel ni ancien cache). */
+  integrityState(duoId: Uuid): 'ok' | 'incident' { return this.incidents.has(duoId) ? 'incident' : 'ok'; }
   get activeViewer(): Uuid | null { return this.session?.viewerUserId ?? null; }
 
   /** À appeler AVANT l'appel réseau. Refuse (null) sans session ou pour un duo dont l'appartenance a été retirée. */
@@ -175,10 +207,11 @@ export class EnvelopeCache {
     if (!this.session) return null;
     const m = this.membership.get(duoId) ?? { epoch: 0, revoked: false };
     if (m.revoked) return null;
-    return Object.freeze({ sessionId: this.session.sessionId, viewerUserId: this.session.viewerUserId, duoId, scope, epoch: this.epoch, membershipEpoch: m.epoch });
+    return Object.freeze({ sessionId: this.session.sessionId, viewerUserId: this.session.viewerUserId, duoId, scope, epoch: this.epoch, membershipEpoch: m.epoch,
+      invalidation: this.invalidations.get(duoId) ?? 0 });
   }
   /** Au retour de la requête : n'écrit que si le ticket est toujours valide. Renvoie 'stored' ou le motif du refus. */
-  commit(t: ReadTicket, s: EnvelopeListSnapshot): 'stored' | CacheRejection {
+  commit(t: ReadTicket, s: EnvelopeListSnapshot): CommitResult {
     if (!this.session) return 'no_session';
     if (t.sessionId !== this.session.sessionId) return 'session_changed';
     if (t.epoch !== this.epoch) return 'purged_since_read';
@@ -186,20 +219,60 @@ export class EnvelopeCache {
     if (m.revoked || m.epoch !== t.membershipEpoch) return 'membership_revoked';
     if (s.viewerUserId !== t.viewerUserId || s.viewerUserId !== this.session.viewerUserId) return 'viewer_mismatch';
     if (s.duoId !== t.duoId || s.scope !== t.scope) return 'target_mismatch';
-    if (s.integrity !== 'ok') return 'integrity_incident';           // un instantané en incident n'est jamais mis en cache
+    if (s.integrity !== 'ok') {                                       // un instantané en incident n'est jamais mis en cache ;
+      // R4-07 : TOUTES les entrées du duo (tous espaces, toutes périodes) sont retirées, et toute lecture en vol commencée avant
+      // l'incident est refusée à son retour. Seule une lecture commencée APRÈS l'incident et revenue intègre lève l'incident.
+      this.invalidateDuo(s.duoId); this.incidents.set(s.duoId, this.invalidations.get(s.duoId) ?? 0);
+      for (const [k, e] of this.entries) if (e.snapshot.duoId === s.duoId) this.entries.delete(k);
+      return 'integrity_incident';
+    }
+    const inc = this.incidents.get(t.duoId);
+    if (inc !== undefined) { if ((t.invalidation ?? 0) < inc) return 'superseded_by_incident'; this.incidents.delete(t.duoId); }
     const key = envelopeCacheKey(s, s.viewerUserId), prev = this.entries.get(key);
-    if (prev && BigInt(prev.snapshot.version) > BigInt(s.version)) return 'older_version';
-    this.entries.set(key, { snapshot: structuredClone(s), stale: false }); return 'stored';
+    // C26-02 / R4-02 : une invalidation reçue pendant la lecture rend la réponse immédiatement périmée.
+    const invalidated = (this.invalidations.get(t.duoId) ?? 0) !== (t.invalidation ?? 0);
+    if (prev) {
+      const pv = BigInt(prev.snapshot.version), nv = BigInt(s.version);
+      if (pv > nv) return 'older_version';
+      if (pv === nv) {
+        // R4-04 : ledgerVersion ne compte que les transactions (protection, cibles, appartenance n'y figurent pas). À version
+        // égale, départage par l'instant serveur EXACT (nanosecondes, fuseaux normalisés) ; à instant égal, contenu identique
+        // = rien à faire, contenu différent = ambiguïté : rien n'est écrasé et l'entrée doit être relue.
+        const pa = exactInstant(prev.snapshot.asOf), na = exactInstant(s.asOf);
+        if (pa === null || na === null) { prev.stale = true; return 'ambiguous_same_version'; }
+        if (pa > na) return 'older_version';
+        if (pa === na) {
+          if (canonical(prev.snapshot) !== canonical(s)) { prev.stale = true; return 'ambiguous_same_version'; }
+          if (invalidated) prev.stale = true;
+          return prev.stale ? 'stored_stale' : 'stored';
+        }
+      }
+    }
+    this.entries.set(key, { snapshot: structuredClone(s), stale: invalidated }); return invalidated ? 'stored_stale' : 'stored';
+  }
+  /** R4-02 : écriture ET objet à afficher. Le résultat porte `syncStatus` = 'fresh' seulement si la réponse est écrite et
+   *  qu'aucune invalidation n'est survenue pendant la lecture ; 'stale' si elle est périmée ; null si elle est refusée.
+   *  L'adaptateur réel n'affiche QUE ce retour, jamais l'instantané brut issu du mapper. */
+  commitForDisplay(t: ReadTicket, s: EnvelopeListSnapshot): { result: CommitResult; display: EnvelopeListSnapshot | null } {
+    const result = this.commit(t, s);
+    if (result !== 'stored' && result !== 'stored_stale') return { result, display: null };
+    const d = this.get(t.duoId, t.scope, s.periodId);
+    if (d) d.syncStatus = result === 'stored' ? 'fresh' : 'stale';
+    return { result, display: d };
   }
   /** Lecture pour la session courante uniquement. */
   get(duoId: Uuid, scope: EnvelopeScope, periodId: Uuid): EnvelopeListSnapshot | null {
     if (!this.session) return null;
     const m = this.membership.get(duoId); if (m?.revoked) return null;
+    if (this.incidents.has(duoId)) return null;                 // R4-07 : jamais d'ancien instantané pendant un incident
     const e = this.entries.get(envelopeCacheKey({ duoId, scope, periodId }, this.session.viewerUserId)); if (!e) return null;
     const copy = structuredClone(e.snapshot); copy.syncStatus = e.stale ? 'stale' : 'offline_cache'; return copy;
   }
   /** Revalidation : toutes les entrées du duo (tous espaces, toutes périodes) deviennent `stale`. */
-  invalidateDuo(duoId: Uuid): void { for (const [, e] of this.entries) if (e.snapshot.duoId === duoId) e.stale = true; }
+  invalidateDuo(duoId: Uuid): void {
+    this.invalidations.set(duoId, (this.invalidations.get(duoId) ?? 0) + 1);   // C26-02 : périme aussi les lectures en vol
+    for (const [, e] of this.entries) if (e.snapshot.duoId === duoId) e.stale = true;
+  }
   /** Départ, exclusion ou révocation d'appartenance : purge des entrées du duo et refus des lectures en vol et futures,
    *  jusqu'à confirmation explicite d'un NOUVEL épisode d'appartenance par le serveur (`membershipConfirmed`). */
   revokeMembership(duoId: Uuid): void {
@@ -217,7 +290,7 @@ export class EnvelopeCache {
   purgeAll(): void { this.entries.clear(); this.epoch += 1; }
   get size(): number { return this.entries.size; }
   /** Branchement sur `DuoBackend.subscribe` (événements sans montant). */
-  onSyncEvent(e: { type: string; duoId?: Uuid; userId?: Uuid; status?: string }): void {
+  onSyncEvent(e: { type: string; duoId?: Uuid; userId?: Uuid; status?: string; reason?: string }): void {   // R4 : accepte tout SyncEvent publié (champ reason)
     if (e.type === 'session.revoked') return this.closeSession();
     if (e.type === 'member.changed' && (e.status === 'left' || e.status === 'removed' || e.status === 'revoked')
         && e.userId === this.session?.viewerUserId && e.duoId) return this.revokeMembership(e.duoId);
@@ -225,15 +298,24 @@ export class EnvelopeCache {
   }
 }
 
-/** Somme de capacités : disponible si toutes le sont ; partielle si au moins une est partielle (et aucune absente) ; sinon la première absence. */
-export function sumCapabilities(xs: Capability<MinorUnits>[]): Capability<MinorUnits> {
-  let t = 0n; let part: Extract<Capability<MinorUnits>, { state: 'partial' }> | null = null;
+/** Somme de capacités : disponible si toutes le sont ; partielle si au moins une est partielle (et aucune absente), avec l'UNION
+ *  des composantes manquantes (C26-05) ; sinon l'absence la plus grave (l'incident d'intégrité prime, puis toute autre
+ *  indisponibilité, puis « non déclaré »), indépendamment de l'ordre.
+ *  C26-01 / R4-01 : une liste VIDE renvoie l'élément neutre `empty`, OBLIGATOIRE dans ce cas, que l'appelant choisit selon l'état
+ *  réel de la source (zéro confirmé seulement si la notion est disponible). Aucune valeur par défaut. */
+export function sumCapabilities(xs: Capability<MinorUnits>[], empty?: Capability<MinorUnits>): Capability<MinorUnits> {
+  // R4-01 : aucun zéro implicite. Une liste vide SANS élément neutre explicite est une erreur de programmation.
+  if (xs.length === 0) { if (empty === undefined) throw new TypeError('sumCapabilities : élément neutre explicite requis pour une liste vide'); return empty; }
+  const rank = (x: Capability<MinorUnits>) => x.state === 'not_available' ? (x.reason === 'integrity_incident' ? 3 : 2) : x.state === 'not_declared' ? 1 : 0;
+  let worst: Capability<MinorUnits> | null = null;
+  for (const x of xs) if (rank(x) > 0 && (worst === null || rank(x) > rank(worst))) worst = x;
+  if (worst) return worst;
+  let t = 0n; let basis: PartialBasis | null = null; const missing: MissingComponent[] = [];
   for (const x of xs) {
-    if (x.state === 'not_available' || x.state === 'not_declared') return x;
-    if (x.state === 'partial') part = part ?? x;
-    t += BigInt(x.value);
+    if (x.state === 'partial') { basis = basis ?? x.basis; for (const m of x.missing) if (!missing.includes(m)) missing.push(m); }
+    t += BigInt((x as { value: string }).value);
   }
-  return part ? partial(t.toString(), part.basis, part.missing) : available(t.toString());
+  return basis ? partial(t.toString(), basis, missing) : available(t.toString());
 }
 
 /** Identités de définition (tests et recette uniquement ; l'application affiche les valeurs reçues). */

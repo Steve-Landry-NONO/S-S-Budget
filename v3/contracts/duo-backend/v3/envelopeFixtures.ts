@@ -53,8 +53,10 @@ export function buildSnapshot(args: {
   const isProt = (e: EnvelopeReadModel) => e.protection.state === 'available' && e.protection.value !== 'none';
   const ordered = [...envs.filter(e => !isProt(e)), ...envs.filter(isProt)];
   const sum = (xs: string[]) => xs.reduce((a, b) => a + BigInt(b), 0n).toString();
-  const assigned = sumCapabilities(envs.map(e => e.assignedRealFunds));
-  const realAll = sumCapabilities(envs.map(e => e.realAvailable));
+  // R4-01 : fixture du modèle hybride, fonds réels disponibles → l'élément neutre « zéro confirmé » est choisi EXPLICITEMENT.
+  const zero = available('0'), noForecast = notAvailable<string>('planned_expenses_not_modeled');
+  const assigned = sumCapabilities(envs.map(e => e.assignedRealFunds), zero);
+  const realAll = sumCapabilities(envs.map(e => e.realAvailable), zero);
   const unassigned = args.scope === 'common' ? args.unassigned ?? 0n : 0n;
   const treasury = (realAll.state === 'available' ? BigInt(realAll.value) : 0n) + unassigned;
   return {
@@ -69,11 +71,11 @@ export function buildSnapshot(args: {
       expectedContributionsState: 'not_configured', expectedByMember: [],
       realizedContributions: available((BigInt(assigned.state === 'available' ? assigned.value : '0') + unassigned).toString()),
       forecastTreasury: notAvailable('planned_expenses_not_modeled'),
-      protectedRealAvailable: sumCapabilities(envs.filter(isProt).map(e => e.realAvailable)),
-      outsideProtectedRealAvailable: sumCapabilities(envs.filter(e => !isProt(e)).map(e => e.realAvailable)),
+      protectedRealAvailable: sumCapabilities(envs.filter(isProt).map(e => e.realAvailable), zero),
+      outsideProtectedRealAvailable: sumCapabilities(envs.filter(e => !isProt(e)).map(e => e.realAvailable), zero),
     },
     totals: { target: sum(envs.map(e => e.target)), realizedExpenses: sum(envs.map(e => e.realizedExpenses)), remainingBudget: sum(envs.map(e => e.remainingBudget)),
-              assignedRealFunds: assigned, realAvailable: realAll, forecastBalance: sumCapabilities(envs.map(e => e.forecastBalance)) },
+              assignedRealFunds: assigned, realAvailable: realAll, forecastBalance: sumCapabilities(envs.map(e => e.forecastBalance), noForecast) },
   };
 }
 

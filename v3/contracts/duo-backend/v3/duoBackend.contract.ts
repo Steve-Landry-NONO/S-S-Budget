@@ -196,7 +196,9 @@ const HINTS: Record<string, DuoErrorCode> = {
   insufficient_real_funds: 'INSUFFICIENT_REAL_FUNDS', release_funds_first: 'RELEASE_FUNDS_FIRST', envelope_protected: 'ENVELOPE_PROTECTED',
   second_member_required: 'SECOND_MEMBER_REQUIRED', admin_catch_up_required: 'ADMIN_CATCH_UP_REQUIRED', choose_active_envelope: 'ENVELOPE_ARCHIVED',
 };
-export function errorFromPostgrest(e: { code?: string; message?: string; details?: string | null; hint?: string | null }): DuoError {
+/** ERR-02 : `transport.httpStatus` (statut HTTP PostgREST) distingue authentification absente (401), expiration (PGRST301/303)
+ *  et refus d'autorisation (403). Sans statut, le comportement 3.3 est conservé (compatibilité). */
+export function errorFromPostgrest(e: { code?: string; message?: string; details?: string | null; hint?: string | null }, transport?: { httpStatus?: number }): DuoError {
   // Le message brut ne sert qu'à départager quelques SQLSTATE ambigus ; il n'est JAMAIS recopié dans l'erreur exposée.
   const raw = e.message ?? '', code = e.code ?? null;
   const hinted = HINTS[(e.hint ?? '').trim()];
@@ -205,17 +207,94 @@ export function errorFromPostgrest(e: { code?: string; message?: string; details
   if (rawDetail === 'PERSONAL_SPACE' || rawDetail === 'HOUSEHOLD_ARCHIVED') return publicError(rawDetail, code);
   const known: DuoErrorCode[] = ['DUO_FULL', 'INSUFFICIENT_FUNDS', 'ENVELOPE_ARCHIVED', 'PERIOD_CLOSED', 'VERSION_CONFLICT', 'REQUEST_ALREADY_PENDING', 'ALREADY_IN_ANOTHER_DUO'];
   if ((known as string[]).includes(rawDetail)) return publicError(rawDetail as DuoErrorCode, code);
+  const status = transport?.httpStatus;
   switch (e.code) {
-    case '42501': return publicError(/authentication required/i.test(raw) ? 'UNAUTHENTICATED' : 'FORBIDDEN', code);
+    case '42501':
+      if (status === 401) return publicError('UNAUTHENTICATED', code);                     // PostgREST : 42501 sans JWT → 401
+      if (status === 403) return publicError('FORBIDDEN', code);                           // 42501 avec JWT → 403
+      return publicError(/authentication required/i.test(raw) ? 'UNAUTHENTICATED' : 'FORBIDDEN', code);
     case 'PGRST301': case 'PGRST303': return publicError('SESSION_EXPIRED', code);
+    case 'PGRST302': return publicError('UNAUTHENTICATED', code);                           // aucun jeton Bearer
     case '22023': return publicError('VALIDATION', code);
     case '22P02': return publicError('VALIDATION', code);                     // texte non convertible (ex. « abc » pour un numeric), constaté en HTTP le 27/11
     case '23505': return publicError(/already a member/i.test(raw) ? 'ALREADY_MEMBER' : 'IDEMPOTENCY_MISMATCH', code);
     case '23503': return publicError('NOT_FOUND', code);
     case '23514': return publicError(/full/i.test(raw) ? 'DUO_FULL' : 'VALIDATION', code);
     case 'P0002': return publicError('INVITATION_INVALID', code);
-    default: return publicError('SERVER', code);
+    default: return publicError(status === 401 ? 'UNAUTHENTICATED' : status === 403 ? 'FORBIDDEN' : 'SERVER', code);
   }
+}
+/** ERR-02 : échec de transport. AVANT envoi : NETWORK (rejouable). APRÈS envoi d'une commande : UNKNOWN_OUTCOME, jamais rejouée
+ *  automatiquement ; vérifier `getOperationStatus` dans la MÊME session et pour le MÊME auteur, puis réémettre la même clé. */
+export const transportFailure = (sent: boolean): DuoError => publicError(sent ? 'UNKNOWN_OUTCOME' : 'NETWORK', null, sent ? false : undefined);
+
+// ---------------------------------------------------------------------------------------------------------------- R4-05
+/** Commande financière au résultat INCONNU (UNKNOWN_OUTCOME, session expirée pendant l'envoi…). Conservée dans la file de
+ *  l'auteur jusqu'à réconciliation. `payloadFingerprint` : empreinte de la commande exacte envoyée (même clé ⇒ même contenu). */
+export interface UncertainMutation {
+  clientOperationId: Uuid; duoId: Uuid; authorUserId: Uuid; payloadFingerprint: string;
+  sentAtMs: number; notFoundChecks: number; resends: number;
+}
+export type ReconcileObservation =
+  | { kind: 'status'; sessionUserId: Uuid; lookup: OperationStatusLookup; nowMs: number }
+  | { kind: 'status_unavailable'; sessionUserId: Uuid; nowMs: number }
+  | { kind: 'resend_result'; sessionUserId: Uuid; payloadFingerprint: string; outcome: { ok: true; operationId: Uuid } | { ok: false; code: DuoErrorCode } };
+export type ReconcileDecision =
+  | { action: 'confirmed'; operationId: Uuid }
+  | { action: 'wait'; recheckAfterMs: number }
+  /** Réémission AUTORISÉE uniquement avec la MÊME clé et le MÊME contenu : le serveur rejoue ou crée UNE fois (IDEMPOTENCY.md). */
+  | { action: 'resend_same_key' }
+  | { action: 'blocked'; reason: 'other_user' | 'payload_changed' | 'idempotency_mismatch' | 'needs_user' };
+/** Environnement d'exécution de la réconciliation. `'real'` = adaptateur raccordé à un vrai serveur. */
+export type ReconcileEnvironment = 'mock' | 'real';
+export interface ReconcilePolicy { minNotFoundChecks: number; minDelayMs: number; maxResends: number; environment: ReconcileEnvironment }
+export const RECONCILE_POLICY: Readonly<ReconcilePolicy> = Object.freeze({ minNotFoundChecks: 3, minDelayMs: 5_000, maxResends: 3, environment: 'mock' });
+/** R4-INT-01 — INTERDICTION (décision du propriétaire, 01/12/2026) : `reconcileUncertain` NE DOIT PAS être activé en
+ *  environnement réel tant que le serveur ne garantit pas (1) la consultation du statut d'une opération par clé
+ *  (`getOperationStatus` côté serveur, portée duo + auteur) et (2) une idempotence DURABLE (clé conservée au-delà de la fenêtre
+ *  de réconciliation). Ni l'une ni l'autre n'est garantie à ce jour (006r1 : idempotence prouvée en HTTP, aucune RPC de statut).
+ *  La levée exige une preuve serveur ET un arbitrage du propriétaire, puis une nouvelle version du contrat qui passe `allowed`
+ *  à true. Tout adaptateur réel DOIT appeler `assertReconcileEnvironment('real')` avant usage, et passer
+ *  `environment: 'real'` dans sa politique : les deux échouent tant que l'interdiction court. */
+export const RECONCILE_REAL_ENVIRONMENT = Object.freeze({
+  allowed: false as boolean,
+  prerequisites: Object.freeze(['server_operation_status_lookup', 'durable_idempotency']),
+  decision: 'owner-2026-12-01',
+});
+export class ReconcileForbiddenError extends Error {
+  constructor() { super('reconcileUncertain : activation en environnement réel interdite (R4-INT-01) — prérequis serveur non garantis : statut des opérations, idempotence durable'); this.name = 'ReconcileForbiddenError'; }
+}
+export function assertReconcileEnvironment(env: ReconcileEnvironment): void {
+  if (env !== 'mock' && env !== 'real') throw new TypeError('assertReconcileEnvironment : environnement inconnu');
+  if (env === 'real' && !RECONCILE_REAL_ENVIRONMENT.allowed) throw new ReconcileForbiddenError();
+}
+/** R4-05 : décision de réconciliation. Règles :
+ *  1. jamais sous un autre utilisateur que l'auteur (portée serveur : duo, auteur) ;
+ *  2. une opération trouvée est confirmée ; une indisponibilité du statut n'autorise RIEN (attente) et interrompt la série des
+ *     absences (R4-LIM-05) ;
+ *  3. une absence MOMENTANÉE ne suffit pas : il faut `minNotFoundChecks` absences successives ET `minDelayMs` écoulés depuis
+ *     l'envoi, sinon attente — l'envoi d'origine peut être encore en cours ;
+ *  4. même alors, seule une réémission avec la MÊME clé et le MÊME contenu est permise (idempotente) ; jamais une nouvelle clé ;
+ *  5. au-delà de `maxResends`, ou si le serveur répond IDEMPOTENCY_MISMATCH, la décision revient à l'utilisateur.
+ *  INTERDIT en environnement réel à ce jour : voir R4-INT-01 / `RECONCILE_REAL_ENVIRONMENT`. Usage limité au mock et aux tests. */
+export function reconcileUncertain(m: UncertainMutation, o: ReconcileObservation, policy: Readonly<ReconcilePolicy> = RECONCILE_POLICY): { decision: ReconcileDecision; next: UncertainMutation } {
+  assertReconcileEnvironment(policy.environment);                                  // R4-INT-01 : 'real' interdit à ce jour
+  if (o.sessionUserId !== m.authorUserId) return { decision: { action: 'blocked', reason: 'other_user' }, next: m };
+  // R4-LIM-05 : une consultation indisponible INTERROMPT la série des constats d'absence (« successives » au sens strict) :
+  // elle n'autorise rien et remet le compteur à zéro ; la série doit être reconstruite par des consultations effectives.
+  if (o.kind === 'status_unavailable') return { decision: { action: 'wait', recheckAfterMs: policy.minDelayMs }, next: { ...m, notFoundChecks: 0 } };
+  if (o.kind === 'resend_result') {
+    if (o.payloadFingerprint !== m.payloadFingerprint) return { decision: { action: 'blocked', reason: 'payload_changed' }, next: m };
+    if (o.outcome.ok) return { decision: { action: 'confirmed', operationId: o.outcome.operationId }, next: m };
+    if (o.outcome.code === 'IDEMPOTENCY_MISMATCH') return { decision: { action: 'blocked', reason: 'idempotency_mismatch' }, next: m };
+    return { decision: { action: 'wait', recheckAfterMs: policy.minDelayMs }, next: m };   // résultat de nouveau inconnu : on revérifie
+  }
+  if (o.lookup.found) return { decision: { action: 'confirmed', operationId: o.lookup.operationId }, next: m };
+  const next = { ...m, notFoundChecks: m.notFoundChecks + 1 };
+  if (next.notFoundChecks < policy.minNotFoundChecks || o.nowMs - m.sentAtMs < policy.minDelayMs)
+    return { decision: { action: 'wait', recheckAfterMs: policy.minDelayMs }, next };
+  if (m.resends >= policy.maxResends) return { decision: { action: 'blocked', reason: 'needs_user' }, next };
+  return { decision: { action: 'resend_same_key' }, next: { ...next, resends: m.resends + 1, notFoundChecks: 0 } };
 }
 
 // ---------------------------------------------------------------- événements de synchronisation

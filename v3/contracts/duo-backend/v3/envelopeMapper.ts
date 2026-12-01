@@ -34,10 +34,16 @@ export interface SqlEnvelopeSnapshot {
     realizedExpenses: string; netInternalMovements: string; budgetBalance: string; remainingBudget: string; realAvailable: null; realAvailableState: string }>;
 }
 /** Contexte fourni par l'adaptateur à partir de la SESSION (jamais par l'écran). */
-export interface ReadContext { viewerUserId: Uuid; scope: EnvelopeScope }
+export interface ReadContext { viewerUserId: Uuid; scope: EnvelopeScope;
+  /** C26-03 : duo et période attendus par l'adaptateur (requête émise) ; toute réponse pour une autre cible est refusée. */
+  expectedDuoId?: Uuid; expectedPeriodId?: Uuid }
 
 // ------------------------------------------------------------------------------------------------ validation d'exécution
-const INT = /^-?(0|[1-9][0-9]*)$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, DATE = /^\d{4}-\d{2}-\d{2}$/;
+// C26-05 : entier CANONIQUE (« -0 » refusé), date calendaire RÉELLE, horodatage ISO 8601 avec fuseau.
+const INT = /^(0|-?[1-9][0-9]*)$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
+const realDate = (v: string) => { const [y, m, d] = v.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; };
 const CURRENCIES = Object.keys(MINOR_DIGITS) as CurrencyCode[];
 const FLAGS: EnvelopeFlag[] = ['unfunded_target', 'real_deficit', 'budget_overrun', 'protected', 'archived'];
 const violation = (path: string, why: string): never => { const e = publicError('CONTRACT_VIOLATION'); (e as { detail?: string }).detail = `${path}: ${why}`; throw e; };
@@ -50,11 +56,13 @@ const uuid = (v: unknown, p: string): string => (typeof v === 'string' && UUID.t
 const bool = (v: unknown, p: string): boolean => (typeof v === 'boolean' ? v : violation(p, 'booléen attendu'));
 const oneOf = <T extends string>(v: unknown, xs: readonly T[], p: string): T => ((xs as readonly unknown[]).includes(v) ? v as T : violation(p, `valeur hors énumération (${String(v)})`));
 const currency = (v: unknown, p: string): CurrencyCode => oneOf(v, CURRENCIES, p);
+const version = (v: unknown, p: string): string => { const x = minor(v, p); return x.startsWith('-') ? violation(p, 'version négative') : x; };
+const instant = (v: unknown, p: string): string => (typeof v === 'string' && DATETIME.test(v) && !Number.isNaN(Date.parse(v)) ? v : violation(p, 'horodatage ISO 8601 attendu'));
 function periodOf(v: unknown, p: string): Period {
   if (v === null) return null;
   const o = obj(v, p);
-  const s = typeof o.startsOn === 'string' && DATE.test(o.startsOn) ? o.startsOn : violation(`${p}.startsOn`, 'date ISO attendue');
-  const e = typeof o.endsBefore === 'string' && DATE.test(o.endsBefore) ? o.endsBefore : violation(`${p}.endsBefore`, 'date ISO attendue');
+  const s = typeof o.startsOn === 'string' && DATE.test(o.startsOn) && realDate(o.startsOn) ? o.startsOn : violation(`${p}.startsOn`, 'date calendaire ISO attendue');
+  const e = typeof o.endsBefore === 'string' && DATE.test(o.endsBefore) && realDate(o.endsBefore) ? o.endsBefore : violation(`${p}.endsBefore`, 'date calendaire ISO attendue');
   if (e <= s) violation(p, 'période vide ou inversée');
   return { periodId: uuid(o.periodId, `${p}.periodId`), startsOn: s, endsBefore: e };
 }
@@ -63,7 +71,7 @@ function periodOf(v: unknown, p: string): Period {
 export function validateSqlFundsSnapshot(raw: unknown): SqlFundsSnapshot {
   const r = obj(raw, '$');
   const out = {
-    householdId: uuid(r.householdId, '$.householdId'), asOf: r.household === null && r.asOf === undefined ? '' : str(r.asOf, '$.asOf'), ledgerVersion: r.household === null && r.ledgerVersion === undefined ? '0' : minor(r.ledgerVersion, '$.ledgerVersion'),
+    householdId: uuid(r.householdId, '$.householdId'), asOf: r.household === null && r.asOf === undefined ? '' : instant(r.asOf, '$.asOf'), ledgerVersion: r.household === null && r.ledgerVersion === undefined ? '0' : version(r.ledgerVersion, '$.ledgerVersion'),
     currency: r.household === null && r.currency === undefined ? 'EUR' as CurrencyCode : currency(r.currency, '$.currency'),
     fundsTracking: r.household === null && r.fundsTracking === undefined ? false : bool(r.fundsTracking, '$.fundsTracking'),
     period: periodOf(r.period ?? null, '$.period'),
@@ -101,9 +109,11 @@ export function validateSqlEnvelopeSnapshot(raw: unknown): SqlEnvelopeSnapshot {
   const r = obj(raw, '$');
   const pos = r.position === null || r.position === undefined ? null : obj(r.position, '$.position');
   return {
-    householdId: uuid(r.householdId, '$.householdId'), scope: oneOf(r.scope, ['common'] as const, '$.scope'), asOf: r.period === null && r.asOf === undefined ? '' : str(r.asOf, '$.asOf'),
-    ledgerVersion: r.period === null && r.ledgerVersion === undefined ? '0' : minor(r.ledgerVersion, '$.ledgerVersion'),
-    currency: r.period === null && r.currency === undefined ? 'EUR' : currency(r.currency, '$.currency'), period: periodOf(r.period ?? null, '$.period'),
+    householdId: uuid(r.householdId, '$.householdId'), scope: oneOf(r.scope, ['common'] as const, '$.scope'), asOf: r.period === null && r.asOf === undefined ? '' : instant(r.asOf, '$.asOf'),
+    ledgerVersion: r.period === null && r.ledgerVersion === undefined ? '0' : version(r.ledgerVersion, '$.ledgerVersion'),
+    // R4-08 : réponse NEUTRE réelle de 006r1 pour un non-membre (HTTP, 01/12) : period, position et currency à null (RLS).
+    // Elle doit aboutir à FORBIDDEN, pas à CONTRACT_VIOLATION ; la devise n'est alors jamais utilisée.
+    currency: r.period === null && (r.currency === undefined || (r.currency === null && (r.position === null || r.position === undefined))) ? 'EUR' : currency(r.currency, '$.currency'), period: periodOf(r.period ?? null, '$.period'),
     position: pos ? { reserve_minor: minor(pos.reserve_minor, '$.position.reserve_minor'), cash_minor: minor(pos.cash_minor, '$.position.cash_minor') } : null,
     envelopes: arr(r.envelopes, '$.envelopes').map((x, i) => {
       const e = obj(x, `$.envelopes[${i}]`), p = `$.envelopes[${i}]`;
@@ -122,26 +132,39 @@ const consumption = (carry: string, target: string, spent: string) => {
 };
 const isProt = (e: EnvelopeReadModel) => e.protection.state === 'available' && e.protection.value !== 'none';
 const sum = (xs: string[]) => xs.reduce((a, b) => a + BigInt(b), 0n).toString();
-function totals(envs: EnvelopeReadModel[]) {
+// C26-01 : élément neutre explicite — zéro confirmé seulement si la notion est disponible pour cette source.
+function totals(envs: EnvelopeReadModel[], realEmpty: Capability<string>) {
   return { target: sum(envs.map(e => e.target)), realizedExpenses: sum(envs.map(e => e.realizedExpenses)), remainingBudget: sum(envs.map(e => e.remainingBudget)),
-           assignedRealFunds: sumCapabilities(envs.map(e => e.assignedRealFunds)), realAvailable: sumCapabilities(envs.map(e => e.realAvailable)),
-           forecastBalance: sumCapabilities(envs.map(e => e.forecastBalance)) };
+           assignedRealFunds: sumCapabilities(envs.map(e => e.assignedRealFunds), realEmpty), realAvailable: sumCapabilities(envs.map(e => e.realAvailable), realEmpty),
+           forecastBalance: sumCapabilities(envs.map(e => e.forecastBalance), notAvailable('planned_expenses_not_modeled')) };
 }
 function context(raw: unknown, ctx: ReadContext | EnvelopeScope, legacyOwner?: Uuid | null): ReadContext {
   // Compatibilité 3.1 : (raw, scope, ownerUserId). L'appelant historique fournissait l'espace et le propriétaire ; en 3.2 seul
   // l'utilisateur de session est accepté, et l'espace annoncé par le serveur prime.
-  if (typeof ctx === 'string') return { scope: ctx, viewerUserId: legacyOwner ?? 'unknown-viewer' };
+  if (typeof ctx === 'string') {
+    // C26-03 : l'espace personnel exige toujours son propriétaire de session ; aucun « unknown-viewer » propriétaire.
+    if (ctx === 'personal' && !legacyOwner) violation('$context', 'espace personnel sans utilisateur de session');
+    return { scope: ctx, viewerUserId: legacyOwner ?? 'unknown-viewer' };
+  }
   void raw; return ctx;
 }
 
+/** Compatibilité : formes historiques `(raw, scope, owner)` réservées aux fixtures et aux outils de qualification.
+ *  Le raccordement réel utilise `readFundsSnapshot` (R4-03), qui exige le contexte authentifié complet. */
 export function fromSqlFundsSnapshot(raw: unknown, ctxOrScope: ReadContext | EnvelopeScope, legacyOwner?: Uuid | null): EnvelopeListSnapshot {
   const ctx = context(raw, ctxOrScope, legacyOwner);
   const sql = validateSqlFundsSnapshot(raw);
   if (!sql.household) throw publicError('FORBIDDEN');                                   // réponse neutre d'un espace non autorisé
   if (!sql.period) throw publicError('SPACE_NOT_INITIALIZED');
+  // C26-03 : contexte de session explicite → l'espace DOIT venir du serveur (M2 le fournit toujours) ; cible attendue vérifiée.
+  if (sql.scope === undefined && typeof ctxOrScope !== 'string') violation('$.scope', 'espace absent de la réponse');
   if (sql.scope !== undefined && sql.scope !== ctx.scope) violation('$.scope', `espace serveur « ${sql.scope} » ≠ espace demandé « ${ctx.scope} »`);
+  if (ctx.expectedDuoId !== undefined && sql.householdId !== ctx.expectedDuoId) violation('$.householdId', 'duo inattendu');
+  if (ctx.expectedPeriodId !== undefined && sql.period.periodId !== ctx.expectedPeriodId) violation('$.period.periodId', 'période inattendue');
+  checkSqlDefinitions(sql);
   const p = sql.period, H = sql.household, on = sql.fundsTracking, incident = on && !H.invariantHolds;
   const funds = (v: string): Capability<string> => incident ? notAvailable('integrity_incident') : on ? available(v) : notAvailable('funds_not_activated');
+  const realEmpty = funds('0');                                                          // C26-01
   const envelopes: EnvelopeReadModel[] = sql.envelopes.map(e => ({
     envelopeId: e.envelopeId, name: e.name, iconKey: 'default', status: e.status, protection: available(e.protectionState),
     target: e.target, budgetAllocation: e.budgetAllocation, carryOver: e.carryOver, realizedExpenses: e.realizedExpenses,
@@ -170,18 +193,22 @@ export function fromSqlFundsSnapshot(raw: unknown, ctxOrScope: ReadContext | Env
       forecastTreasury: incident ? notAvailable('integrity_incident')
         : H.forecastState === 'contributions_only' && H.forecastTreasury !== null ? partial(H.forecastTreasury, 'contributions_only', ['planned_expenses'])
         : notAvailable('planned_expenses_not_modeled'),
-      protectedRealAvailable: sumCapabilities(ordered.filter(isProt).map(e => e.realAvailable)),
-      outsideProtectedRealAvailable: sumCapabilities(ordered.filter(e => !isProt(e)).map(e => e.realAvailable)),
+      protectedRealAvailable: sumCapabilities(ordered.filter(isProt).map(e => e.realAvailable), realEmpty),
+      outsideProtectedRealAvailable: sumCapabilities(ordered.filter(e => !isProt(e)).map(e => e.realAvailable), realEmpty),
     },
-    totals: totals(ordered),
+    totals: totals(ordered, realEmpty),
   };
 }
 
 /** 006 révisée seule : aucun fonds réel par enveloppe ; le solde budgétaire n'est JAMAIS repris comme disponible réel. */
+/** Compatibilité fixtures et outils de qualification. Chemin de raccordement réel : `readEnvelopeSnapshot` (R4-03). */
 export function fromSqlEnvelopeSnapshot(raw: unknown, ctx: ReadContext = { viewerUserId: 'unknown-viewer', scope: 'common' }): EnvelopeListSnapshot {
   const sql = validateSqlEnvelopeSnapshot(raw);
   if (!sql.period && !sql.position) throw publicError('FORBIDDEN');
   if (!sql.period) throw publicError('SPACE_NOT_INITIALIZED');
+  if (ctx.scope !== 'common') violation('$context', 'la source 006 ne sert que l’espace commun');
+  if (ctx.expectedDuoId !== undefined && sql.householdId !== ctx.expectedDuoId) violation('$.householdId', 'duo inattendu');
+  if (ctx.expectedPeriodId !== undefined && sql.period.periodId !== ctx.expectedPeriodId) violation('$.period.periodId', 'période inattendue');
   if (!sql.position) violation('$.position', 'position absente pour un espace initialisé (aucun repli à zéro)');
   const p = sql.period, pos = sql.position!, na = notAvailable<string>('funds_not_modeled');
   const envelopes: EnvelopeReadModel[] = sql.envelopes.map(e => {
@@ -209,6 +236,53 @@ export function fromSqlEnvelopeSnapshot(raw: unknown, ctx: ReadContext = { viewe
       expectedContributionsState: 'not_configured', expectedByMember: [],
       realizedContributions: notAvailable('not_in_source'), forecastTreasury: notAvailable('planned_expenses_not_modeled'), protectedRealAvailable: na, outsideProtectedRealAvailable: na,
     },
-    totals: totals(envelopes),
+    totals: totals(envelopes, na),
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- R4-03
+/** Période attendue : identifiant connu, ou choix EXPLICITE de la période courante décidée par le serveur. */
+export type ExpectedPeriod = { periodId: Uuid } | 'server_current';
+/** Contexte OBLIGATOIRE du raccordement réel : utilisateur de session (UUID), espace, duo et période attendus. */
+export interface AuthenticatedReadContext { viewerUserId: Uuid; scope: EnvelopeScope; expectedDuoId: Uuid; expectedPeriod: ExpectedPeriod }
+function strictContext(c: unknown): ReadContext {
+  const o = c !== null && typeof c === 'object' ? c as Record<string, unknown> : violation('$context', 'contexte authentifié requis');
+  const viewerUserId = typeof o.viewerUserId === 'string' && UUID.test(o.viewerUserId) ? o.viewerUserId : violation('$context.viewerUserId', 'UUID de session requis');
+  const scope = o.scope === 'common' || o.scope === 'personal' ? o.scope : violation('$context.scope', 'espace requis');
+  const expectedDuoId = typeof o.expectedDuoId === 'string' && UUID.test(o.expectedDuoId) ? o.expectedDuoId : violation('$context.expectedDuoId', 'duo attendu requis');
+  const ep = o.expectedPeriod;
+  const expectedPeriodId = ep === 'server_current' ? undefined
+    : ep !== null && typeof ep === 'object' && typeof (ep as { periodId?: unknown }).periodId === 'string' && UUID.test((ep as { periodId: string }).periodId)
+      ? (ep as { periodId: string }).periodId : violation('$context.expectedPeriod', "période attendue requise ({ periodId } ou 'server_current')");
+  return { viewerUserId, scope, expectedDuoId, expectedPeriodId };
+}
+/** Chemin RÉEL (R4-03) : fonds réels (M2). Contexte complet obligatoire ; l'espace DOIT venir du serveur. */
+export function readFundsSnapshot(raw: unknown, ctx: AuthenticatedReadContext): EnvelopeListSnapshot { return fromSqlFundsSnapshot(raw, strictContext(ctx)); }
+/** Chemin RÉEL (R4-03) : source 006 seule (espace commun). Contexte complet obligatoire. */
+export function readEnvelopeSnapshot(raw: unknown, ctx: AuthenticatedReadContext): EnvelopeListSnapshot { return fromSqlEnvelopeSnapshot(raw, strictContext(ctx)); }
+
+/** C26-04 : cohérence de la réponse avec les DÉFINITIONS SQL de duo_v3_private.funds_snapshot_all (M2, f086090b), comparées
+ *  valeur à valeur sur les champs reçus. Aucun solde n'est recalculé ni substitué : une contradiction rend la réponse non
+ *  conforme (CONTRACT_VIOLATION → incident d'affichage, jamais de cache). L'identité realAvailable = realCarryOver + assigned −
+ *  dépenses n'est PAS imposée ici (règles de report et d'annulation : reste un contrôle de recette, checkEnvelopeIdentities). */
+function checkSqlDefinitions(sql: SqlFundsSnapshot): void {
+  const H = sql.household!, b = BigInt, on = sql.fundsTracking;
+  sql.envelopes.forEach((e, i) => {
+    const p = `$.envelopes[${i}]`, has = (f: EnvelopeFlag) => e.flags.includes(f);
+    if (b(e.remainingBudget) !== b(e.carryOver) + b(e.target) - b(e.realizedExpenses)) violation(`${p}.remainingBudget`, '≠ carryOver + target − realizedExpenses');
+    if (has('budget_overrun') !== (b(e.remainingBudget) < 0n)) violation(`${p}.flags`, 'budget_overrun incohérent');
+    if (has('protected') !== (e.protectionState !== 'none')) violation(`${p}.flags`, 'protected incohérent');
+    if (has('archived') !== (e.status === 'archived')) violation(`${p}.flags`, 'archived incohérent');
+    if (on) {
+      const u = b(e.target) - b(e.assignedRealFunds);
+      if (b(e.unfundedTarget) !== (u > 0n ? u : 0n)) violation(`${p}.unfundedTarget`, '≠ max(target − assignedRealFunds, 0)');
+      if (has('unfunded_target') !== (u > 0n)) violation(`${p}.flags`, 'unfunded_target incohérent');
+      if (has('real_deficit') !== (b(e.realAvailable) < 0n)) violation(`${p}.flags`, 'real_deficit incohérent');
+    }
+  });
+  if (on) {
+    if (sql.envelopes.reduce((a, e) => a + b(e.realAvailable), 0n) !== b(H.assignedRealFunds)) violation('$.household.assignedRealFunds', '≠ Σ realAvailable des enveloppes');
+    if (H.invariantHolds && (H.unassignedRealFunds === null || b(H.realTreasury) !== b(H.unassignedRealFunds) + b(H.assignedRealFunds)))
+      violation('$.household.invariantHolds', 'invariant annoncé vrai mais trésorerie ≠ non affectés + affectés');
+  }
 }
