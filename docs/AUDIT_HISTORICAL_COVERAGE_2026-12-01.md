@@ -1,0 +1,49 @@
+# Revue indépendante — couverture historique et G1, 1 décembre 2026
+
+Statut : audit statique partiel, aucune exécution nouvelle, aucune autorisation de migration ou fusion technique. Maturité officielle 53,81 %. Référence : CLOSURE_2026-11-27.md et D1–D7.
+
+## Références inspectées
+#6 c87f4ad6a14ea61b6fba22a3a20d5a7cf54782d0 ; #7 f3e71d3e6019e1db79e11077e786a04ca810a2ba ; #8 2e28a43cdcf5b93a3d15ccfe52b0e99598aa13eb ; #9 013c12216f4bdf87bc024524d48c277a3fa92ccd ; #11 22aee4a06eb6a8cbd48d1cf370930cc65a2cd367 ; #25 f086090bfa801765ce9cfff880d7a2b496b532a9 ; #26 64a0e0f4ff353c25b2f40ac6844eebb55094b313.
+Arbres Git non tronqués. Source lue directement via GitHub. Les résultats JSON sont des preuves rapportées archivées, pas des tests rejoués.
+
+## Couverture historique
+| PR | Source / règle | Successeur / preuve | Reste |
+|---|---|---|---|
+| #6 | docs/architecture/CLOUD_MULTI_DUO_V3.md | main docs/legacy/CLOUD_MULTI_DUO_V3_ORIGINAL_2026-11-19.md, blob identique ea8f29703a580485d76811b3c50108127a6f2d0b | vérifier exigences et conserver SQL draft 45f76a3cea4c01171f2223e3bce8ec8fdaeec5fd |
+| #8 | v3/database/SECURITY_GATE.md | main docs/legacy/SECURITY_GATE_ORIGINAL.md, blob identique ca82fdfd6460f9f87c7b8ca3cf43bafec1cb3bb5 | mapper schema.review.sql e94ce2e035b7d1b68022317f9c7e6f0cbcac4c46 et toutes portes |
+| #7/#11 | 6 + 5 tests finance historiques | voir matrice ci-dessous | parseAmount, formatAmount, six devises, limites exactes, UX aperçu |
+| #9 | LEDGER_README.md, 3 scripts SQL | lot1_post006_specs.json / variante F3, suites lot2/M2 | mapper fixture originale, concurrence et confidentialité intégrale |
+| #12 | 13 fichiers, ancêtre #23 selon revue précédente | pile R3 | jamais fusionner seule ; clôture après #23 |
+| #3/#14/#15 | ancêtres #28 selon revue précédente | candidat 8ef2abdb | recette native, couverture fonctionnelle |
+| #4 | 7 chemins présents #28 dont 1 identique | 32 assertions Android CI | 6 fichiers évolués : comparaison sémantique |
+| #22 | stratégie produit | A-12 | différée |
+
+### Règles historiques #7/#11
+Sources : v3/core/finance.test.js et finance.edge.test.js. Successeurs : #25 v3/database/tests/lot2_specs.json, qualification/006r1/variants/generated/lot2_variante_CF05_specs.json, qualification/funds/test_funds_final.py (préfixe v3/database).
+| Règle | Correspondance | Limite |
+|---|---|---|
+| D-013 | lot2 R01, M2 FB-13 | preuve source, pas rejeu |
+| D-014 | lot2 R02, M2 FB-09 | réserve budget distincte du non affecté réel |
+| D-015 | lot2 R08/R09/S06, M2 FB-04 | conservation et refus insuffisance ; vérifier toutes bornes historiques |
+| D-016 | M2 FB-07/08 | avertissement avant confirmation UI non démontré |
+| D-017 | lot2 R03, M2 FB-13 | report négatif conservé |
+| D-018 | lot2 R04/R11 | déficit supérieur à allocation |
+| Précision | lot1 R07a-e/R16, domaine SQL minor_units, contrat chaînes | pas équivalence parseAmount/formatAmount |
+| Six devises | historiques EUR USD GBP XAF XOF JPY, échelles 2/2/2/0/0/0 | couverture complète à démontrer ; ne pas assimiler fixtures EUR/USD/XAF aux six |
+| Formats | historique refuse 1.001, 1e3, +1, 01, espaces, virgule, NaN, Infinity, vide, points incomplets, --1, 0x10, nombres JS ; accepte -0.00 et 0.1 | distinguer saisie majeure et transport mineur ; conserver tests, ne pas introduire nouvelles règles sans arbitrage |
+| Grands montants | historique BigInt ±123456789012345678901234567890 | limites SQL 38 chiffres, vérifier round trip et dépassements |
+
+#9 : lot1 L01–L07 équilibre, lignes, FK composite, immutabilité ; L08–L11 contre-passations ; S01–S10/S12–S13 RLS et refus directs ; R02–R04/R18 idempotence ; R05–R06/R11–R15 droits ; S11a/b retrait. L10b remplacé dans F3 par refus amont de compte autre devise. Attention R01–R04 anciens transferts cash→enveloppe nécessitent variantes réserve, R21 refus transition 006 ; pas équivalence littérale. Exceptions historiques conservées, dont S11c/M01/P01/T03 selon périmètre. M2 FB-04/07/08/09/13 couvrent séparation des livres, déficit et reports. JSON final_s3_funds_run1.json annonce 30 réussis, non rejoué.
+
+## G1 — revue partielle
+- NUM-01 : #25 supabase/migrations/20261126120000_duo_v3_financial_model_r1.sql lignes 986–996 : domaine numeric sans typmod, trunc, scale=0, borne 38 chiffres, conversion des colonnes. Vérifier exhaustivement les interfaces RPC, casts avant validation, rollback et comparaison R2/R3. Ne pas déclarer G1 close.
+- R2-02 : #26 v3/contracts/duo-backend/v3/envelopeRead.contract.ts, contrat 3.3.0-candidate : session unique, epoch purge, membershipEpoch, ticket avant lecture ; 11 tests cache.r2-02.test.ts dont révocation, reconnexion, départ, version ancienne, cible incohérente. Raccordement réel et cache persistant non prouvés.
+- R2-03 : #25 v3/database/tools/dry_run_migration.py : socket Unix, paramètres fermés, environnement libpq neutralisé, contrôle de transaction, base aléatoire jetable ; ne jamais lancer sur DEV. Qualification adverse 45/45 rapportée, pas rejouée. Revue exhaustive du parseur et limites restante.
+- G8-R4 : 006r1 lignes 586/1353 refus 55000 si absence période ouverte. Maintenir blocage D2. G8 opérationnelle non remplie.
+- ERR-02/CAT-01 maintenues ; G1 ouverte, G2/G5/G6 remplies, G7/G8 partielles, G10 ouverte, G3/G4/G9 jour J.
+
+## Suite
+1. Cartographier chaque test historique et les équivalences sémantiques restantes ; archiver les sources exactes sans réintroduire de SQL exécutable dans migrations.
+2. Comparer les diffs R2/R3 exacts et l'intégralité des corrections REV-01–08, preuves de qualification ; pas de nouvelle campagne sans motif.
+3. Préparer recette interne #28 (N01–10 + REC-01–12) et G8 sur PC personnel ; Ubuntu disque 99% au dernier diagnostic. Pas d'installation sur PC professionnel sans autorisation.
+4. S3 conception seulement #30. Aucune clôture historique avant couverture et autorisation. Aucun accès Supabase DEV, modification candidat, CI déclenchée, fusion technique ou changement de maturité.
