@@ -1,7 +1,11 @@
 # Duo Budget — État et pilotage du projet
 Snapshot historique 26 novembre 2026. Source distante main au début de l'audit : 8e7f6f66d4094bb0dc88b865042eb9c8c2ae3e40. Les travaux externes sont rapportés, pas indépendamment rejoués ici.
 
-## État courant — 27 novembre 2026
+## État courant — 1er décembre 2026
+
+[Clôture et reprise du 1er décembre](CLOSURE_2026-12-01.md) prévaut sur les snapshots historiques. Maturité 53,81 %, NO GO DEV. #31 R4 publiée, CI 137 pass/6 skip/0 fail ; #32 qualification HTTP autonome publiée. Les PR techniques restent draft. Figma page 14 : 90 configurations matérialisées, 0/90 qualifiées nativement. Page 15 Master Prototype créée, audit et finitions ouverts. Aucun gel définitif ni diffusion externe.
+
+## État historique — 27 novembre 2026
 Maturité officielle 53,81 % (+4,85 points), validée D1. [Clôture et reprise](CLOSURE_2026-11-27.md) et [registre](CONSOLIDATION_R2_DECISIONS_2026-11-27.md) prévalent sur les états historiques ci-dessous. NO GO DEV et fusion technique ; recette interne fictive uniquement. G2/G5/G6 remplies, G7/G8 partielles. Candidats #23–26 et #28 gelés.
 
 | Sprint | Poids | Score | Contribution |

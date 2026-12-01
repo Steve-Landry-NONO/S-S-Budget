@@ -4,7 +4,7 @@
 <p align="center"><strong>Deux personnes. Des projets communs. Une vision claire de leur argent.</strong></p>
 <p align="center">Application mobile de gestion budgétaire à deux · iOS & Android · V3 en développement</p>
 
-## État du projet — 27 novembre 2026
+## État du projet — 1er décembre 2026
 
 **Maturité globale estimée : 53,81 % (~54 %).** Indicateur de pilotage pondéré, non pourcentage de code livré ni taux de disponibilité. Voir [méthode, preuves et limites](docs/PROJECT_STATUS.md).
 
@@ -62,6 +62,8 @@ Dates de la roadmap historique, non engagements de sortie. Sprint 1 non clôtur�
 
 ## Priorités actuelles
 
+- [Clôture et reprise du 1er décembre](docs/CLOSURE_2026-12-01.md) : source de pilotage actuelle ; #31 R4 CI verte, #32 HTTP autonome publiée, prototype Figma page 15 en finition. Aucune fusion ni migration autorisée.
+
 - Revue G1, couverture historique et recette mobile interne fictive ; aucune fusion #28 avant validation.
 - Récupération G8 qualifiée localement seulement ; export DEV réel et restauration locale à préparer. G2/G5/G6 remplies, G7/G8 partielles ; NO GO DEV.
 - R-02/R-03 bloquants avant diffusion externe ; G8-R4 bloque les migrations contenant des duos existants.
@@ -69,6 +71,7 @@ Dates de la roadmap historique, non engagements de sortie. Sprint 1 non clôtur�
 
 ## Documentation
 
+- [Clôture du 1er décembre et reprise](docs/CLOSURE_2026-12-01.md)
 - [Clôture du 27 novembre et reprise Ubuntu](docs/CLOSURE_2026-11-27.md)
 - [Registre consolidé D1–D7 et R3](docs/CONSOLIDATION_R2_DECISIONS_2026-11-27.md)
 
