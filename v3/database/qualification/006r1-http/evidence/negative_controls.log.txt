@@ -1,0 +1,7 @@
+N1 | ARRET_ATTENDU | bases g1h_=0 | ISOLATION : cluster_name 'duo-v3-disposable' ≠ 'autre-grappe'
+N2 | ARRET_ATTENDU | bases g1h_=0 | ISOLATION : data_directory '<EXPECT_DATA_DIR>' ≠ '/nonexistent/data'
+N3 | ARRET_ATTENDU | bases g1h_=0 | ISOLATION : répertoire de socket absolu, réel, existant exigé
+N4 | ARRET_ATTENDU | bases g1h_=0 | ISOLATION : socket Unix <TMP>/no_socket/.s.PGSQL.54317 absente
+N5 | ARRET_ATTENDU | bases g1h_=0 | ISOLATION : jeu de migrations inattendu : ['20261120092413_duo_v3_ledger_foundation.sql', '20261120092416_duo_v3_ledger_integrity.sql', '20261120092419_duo_v3_posting_rls.sql', '20261120102820_duo_v3_transfer_hardening.sql', '20261121050030_duo_v3_privilege_hardening.sql', '20261126120000_duo_v3_financial_model_r1.sql', '20261126130000_duo_v3_membership_lifecycle.sql']
+N6 | ARRET_ATTENDU | bases g1h_=0 | ISOLATION : --contract-r4-commit : SHA complet (40 hex) exigé
+N7 | ARRET_ATTENDU | bases g1h_=0 | ISOLATION : --archive-finance : octets différents de l'archive historique #7 (copie jetable de docs/legacy/finance-core-pr7-pr11/finance.js.txt exigée)

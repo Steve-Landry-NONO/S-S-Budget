@@ -1,0 +1,356 @@
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+C01-EUR                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C02-EUR                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C03-EUR                Réussi  post=200 snap=200 cash='99999999999999999999999999999999999999' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C04-EUR                Réussi  400 code=22023
+C05-EUR                Réussi  400 code=23514
+C06-EUR                Réussi  400 code=22023
+C07-EUR                Réussi  200 code=None
+C08a-EUR               Réussi  200 code=None
+C08b-EUR               Réussi  200 code=None
+C09a-EUR               Réussi  400 code=22023
+C09b-EUR               Réussi  400 code=22023
+C10a-EUR               Réussi  400 code=22P02
+C10b-EUR               Réussi  400 code=22P02
+C10c-EUR               Réussi  400 code=22023
+C11a-EUR               Réussi  400 code=22023
+C11b-EUR               Réussi  400 code=22023
+C12-EUR                Réussi  snap=200 cash='1049' nombres=[]
+C13-EUR                Réussi  200/200 même=True ; 409 23505
+C14-EUR                Réussi  400 22023
+WARNING: password file "/dev/null" is not a plain file
+X01-EUR                Réussi  200 code=None
+X02-EUR                Réussi  200 code=None
+X03-EUR                Réussi  400 code=23514
+X04-EUR                Réussi  400 code=22023
+X05-EUR                Réussi  400 code=22023
+X06-EUR                Réussi  400 code=22023
+X07-EUR                Réussi  400 code=22P02
+X08-EUR                Réussi  400 22023
+X09-EUR                Réussi  409 23503
+X10-EUR                Réussi  spent='9007199254742193' restant='-9007199254692193' cash='-9007199254742193' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+T01-EUR                Réussi  200 code=None
+T02-EUR                Réussi  200 code=None
+T03-EUR                Réussi  400 code=23514
+T04-EUR                Réussi  400 code=23514
+T05-EUR                Réussi  400 code=22023
+T06-EUR                Réussi  400 code=22023
+T07-EUR                Réussi  409 code=23503
+T08-EUR                Réussi  409 code=23503
+T09-EUR                Réussi  400 code=23514
+T10-EUR                Réussi  400 code=22023
+T11-EUR                Réussi  400 code=22023
+T12-EUR                Réussi  200/200 même=True ; 409 23505
+T13-EUR                Réussi  reserve='6100' env='43900' interne='-6100' cash='0' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+M01-EUR                Réussi  conversions={'12.34': '1234', '12': '1200', '0.5': '50', '1e3': 'REFUS:Invalid amount', '12.345': 'REFUS:Too many decimal places'} cash='248
+M02-EUR                Réussi  400 22023
+S01-EUR                Réussi  EUR
+WARNING: password file "/dev/null" is not a plain file
+C01-USD                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C02-USD                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C03-USD                Réussi  post=200 snap=200 cash='99999999999999999999999999999999999999' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C04-USD                Réussi  400 code=22023
+C05-USD                Réussi  400 code=23514
+C06-USD                Réussi  400 code=22023
+C07-USD                Réussi  200 code=None
+C08a-USD               Réussi  200 code=None
+C08b-USD               Réussi  200 code=None
+C09a-USD               Réussi  400 code=22023
+C09b-USD               Réussi  400 code=22023
+C10a-USD               Réussi  400 code=22P02
+C10b-USD               Réussi  400 code=22P02
+C10c-USD               Réussi  400 code=22023
+C11a-USD               Réussi  400 code=22023
+C11b-USD               Réussi  400 code=22023
+C12-USD                Réussi  snap=200 cash='1049' nombres=[]
+C13-USD                Réussi  200/200 même=True ; 409 23505
+C14-USD                Réussi  400 22023
+WARNING: password file "/dev/null" is not a plain file
+X01-USD                Réussi  200 code=None
+X02-USD                Réussi  200 code=None
+X03-USD                Réussi  400 code=23514
+X04-USD                Réussi  400 code=22023
+X05-USD                Réussi  400 code=22023
+X06-USD                Réussi  400 code=22023
+X07-USD                Réussi  400 code=22P02
+X08-USD                Réussi  400 22023
+X09-USD                Réussi  409 23503
+X10-USD                Réussi  spent='9007199254742193' restant='-9007199254692193' cash='-9007199254742193' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+T01-USD                Réussi  200 code=None
+T02-USD                Réussi  200 code=None
+T03-USD                Réussi  400 code=23514
+T04-USD                Réussi  400 code=23514
+T05-USD                Réussi  400 code=22023
+T06-USD                Réussi  400 code=22023
+T07-USD                Réussi  409 code=23503
+T08-USD                Réussi  409 code=23503
+T09-USD                Réussi  400 code=23514
+T10-USD                Réussi  400 code=22023
+T11-USD                Réussi  400 code=22023
+T12-USD                Réussi  200/200 même=True ; 409 23505
+T13-USD                Réussi  reserve='6100' env='43900' interne='-6100' cash='0' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+M01-USD                Réussi  conversions={'12.34': '1234', '12': '1200', '0.5': '50', '1e3': 'REFUS:Invalid amount', '12.345': 'REFUS:Too many decimal places'} cash='248
+M02-USD                Réussi  400 22023
+S01-USD                Réussi  USD
+WARNING: password file "/dev/null" is not a plain file
+C01-GBP                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C02-GBP                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C03-GBP                Réussi  post=200 snap=200 cash='99999999999999999999999999999999999999' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C04-GBP                Réussi  400 code=22023
+C05-GBP                Réussi  400 code=23514
+C06-GBP                Réussi  400 code=22023
+C07-GBP                Réussi  200 code=None
+C08a-GBP               Réussi  200 code=None
+C08b-GBP               Réussi  200 code=None
+C09a-GBP               Réussi  400 code=22023
+C09b-GBP               Réussi  400 code=22023
+C10a-GBP               Réussi  400 code=22P02
+C10b-GBP               Réussi  400 code=22P02
+C10c-GBP               Réussi  400 code=22023
+C11a-GBP               Réussi  400 code=22023
+C11b-GBP               Réussi  400 code=22023
+C12-GBP                Réussi  snap=200 cash='1049' nombres=[]
+C13-GBP                Réussi  200/200 même=True ; 409 23505
+C14-GBP                Réussi  400 22023
+WARNING: password file "/dev/null" is not a plain file
+X01-GBP                Réussi  200 code=None
+X02-GBP                Réussi  200 code=None
+X03-GBP                Réussi  400 code=23514
+X04-GBP                Réussi  400 code=22023
+X05-GBP                Réussi  400 code=22023
+X06-GBP                Réussi  400 code=22023
+X07-GBP                Réussi  400 code=22P02
+X08-GBP                Réussi  400 22023
+X09-GBP                Réussi  409 23503
+X10-GBP                Réussi  spent='9007199254742193' restant='-9007199254692193' cash='-9007199254742193' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+T01-GBP                Réussi  200 code=None
+T02-GBP                Réussi  200 code=None
+T03-GBP                Réussi  400 code=23514
+T04-GBP                Réussi  400 code=23514
+T05-GBP                Réussi  400 code=22023
+T06-GBP                Réussi  400 code=22023
+T07-GBP                Réussi  409 code=23503
+T08-GBP                Réussi  409 code=23503
+T09-GBP                Réussi  400 code=23514
+T10-GBP                Réussi  400 code=22023
+T11-GBP                Réussi  400 code=22023
+T12-GBP                Réussi  200/200 même=True ; 409 23505
+T13-GBP                Réussi  reserve='6100' env='43900' interne='-6100' cash='0' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+M01-GBP                Réussi  conversions={'12.34': '1234', '12': '1200', '0.5': '50', '1e3': 'REFUS:Invalid amount', '12.345': 'REFUS:Too many decimal places'} cash='248
+M02-GBP                Réussi  400 22023
+S01-GBP                Réussi  GBP
+WARNING: password file "/dev/null" is not a plain file
+C01-XAF                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C02-XAF                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C03-XAF                Réussi  post=200 snap=200 cash='99999999999999999999999999999999999999' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C04-XAF                Réussi  400 code=22023
+C05-XAF                Réussi  400 code=23514
+C06-XAF                Réussi  400 code=22023
+C07-XAF                Réussi  200 code=None
+C08a-XAF               Réussi  200 code=None
+C08b-XAF               Réussi  200 code=None
+C09a-XAF               Réussi  400 code=22023
+C09b-XAF               Réussi  400 code=22023
+C10a-XAF               Réussi  400 code=22P02
+C10b-XAF               Réussi  400 code=22P02
+C10c-XAF               Réussi  400 code=22023
+C11a-XAF               Réussi  400 code=22023
+C11b-XAF               Réussi  400 code=22023
+C12-XAF                Réussi  snap=200 cash='1049' nombres=[]
+C13-XAF                Réussi  200/200 même=True ; 409 23505
+C14-XAF                Réussi  400 22023
+WARNING: password file "/dev/null" is not a plain file
+X01-XAF                Réussi  200 code=None
+X02-XAF                Réussi  200 code=None
+X03-XAF                Réussi  400 code=23514
+X04-XAF                Réussi  400 code=22023
+X05-XAF                Réussi  400 code=22023
+X06-XAF                Réussi  400 code=22023
+X07-XAF                Réussi  400 code=22P02
+X08-XAF                Réussi  400 22023
+X09-XAF                Réussi  409 23503
+X10-XAF                Réussi  spent='9007199254742193' restant='-9007199254692193' cash='-9007199254742193' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+T01-XAF                Réussi  200 code=None
+T02-XAF                Réussi  200 code=None
+T03-XAF                Réussi  400 code=23514
+T04-XAF                Réussi  400 code=23514
+T05-XAF                Réussi  400 code=22023
+T06-XAF                Réussi  400 code=22023
+T07-XAF                Réussi  409 code=23503
+T08-XAF                Réussi  409 code=23503
+T09-XAF                Réussi  400 code=23514
+T10-XAF                Réussi  400 code=22023
+T11-XAF                Réussi  400 code=22023
+T12-XAF                Réussi  200/200 même=True ; 409 23505
+T13-XAF                Réussi  reserve='6100' env='43900' interne='-6100' cash='0' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+M01-XAF                Réussi  conversions={'12.34': 'REFUS:Too many decimal places', '12': '12', '0.5': 'REFUS:Too many decimal places', '1e3': 'REFUS:Invalid amount', '1
+M02-XAF                Réussi  400 22023
+S01-XAF                Réussi  XAF
+WARNING: password file "/dev/null" is not a plain file
+C01-XOF                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C02-XOF                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C03-XOF                Réussi  post=200 snap=200 cash='99999999999999999999999999999999999999' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C04-XOF                Réussi  400 code=22023
+C05-XOF                Réussi  400 code=23514
+C06-XOF                Réussi  400 code=22023
+C07-XOF                Réussi  200 code=None
+C08a-XOF               Réussi  200 code=None
+C08b-XOF               Réussi  200 code=None
+C09a-XOF               Réussi  400 code=22023
+C09b-XOF               Réussi  400 code=22023
+C10a-XOF               Réussi  400 code=22P02
+C10b-XOF               Réussi  400 code=22P02
+C10c-XOF               Réussi  400 code=22023
+C11a-XOF               Réussi  400 code=22023
+C11b-XOF               Réussi  400 code=22023
+C12-XOF                Réussi  snap=200 cash='1049' nombres=[]
+C13-XOF                Réussi  200/200 même=True ; 409 23505
+C14-XOF                Réussi  400 22023
+WARNING: password file "/dev/null" is not a plain file
+X01-XOF                Réussi  200 code=None
+X02-XOF                Réussi  200 code=None
+X03-XOF                Réussi  400 code=23514
+X04-XOF                Réussi  400 code=22023
+X05-XOF                Réussi  400 code=22023
+X06-XOF                Réussi  400 code=22023
+X07-XOF                Réussi  400 code=22P02
+X08-XOF                Réussi  400 22023
+X09-XOF                Réussi  409 23503
+X10-XOF                Réussi  spent='9007199254742193' restant='-9007199254692193' cash='-9007199254742193' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+T01-XOF                Réussi  200 code=None
+T02-XOF                Réussi  200 code=None
+T03-XOF                Réussi  400 code=23514
+T04-XOF                Réussi  400 code=23514
+T05-XOF                Réussi  400 code=22023
+T06-XOF                Réussi  400 code=22023
+T07-XOF                Réussi  409 code=23503
+T08-XOF                Réussi  409 code=23503
+T09-XOF                Réussi  400 code=23514
+T10-XOF                Réussi  400 code=22023
+T11-XOF                Réussi  400 code=22023
+T12-XOF                Réussi  200/200 même=True ; 409 23505
+T13-XOF                Réussi  reserve='6100' env='43900' interne='-6100' cash='0' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+M01-XOF                Réussi  conversions={'12.34': 'REFUS:Too many decimal places', '12': '12', '0.5': 'REFUS:Too many decimal places', '1e3': 'REFUS:Invalid amount', '1
+M02-XOF                Réussi  400 22023
+S01-XOF                Réussi  XOF
+WARNING: password file "/dev/null" is not a plain file
+C01-JPY                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C02-JPY                Réussi  post=200 snap=200 cash='9007199254740993' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C03-JPY                Réussi  post=200 snap=200 cash='99999999999999999999999999999999999999' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+C04-JPY                Réussi  400 code=22023
+C05-JPY                Réussi  400 code=23514
+C06-JPY                Réussi  400 code=22023
+C07-JPY                Réussi  200 code=None
+C08a-JPY               Réussi  200 code=None
+C08b-JPY               Réussi  200 code=None
+C09a-JPY               Réussi  400 code=22023
+C09b-JPY               Réussi  400 code=22023
+C10a-JPY               Réussi  400 code=22P02
+C10b-JPY               Réussi  400 code=22P02
+C10c-JPY               Réussi  400 code=22023
+C11a-JPY               Réussi  400 code=22023
+C11b-JPY               Réussi  400 code=22023
+C12-JPY                Réussi  snap=200 cash='1049' nombres=[]
+C13-JPY                Réussi  200/200 même=True ; 409 23505
+C14-JPY                Réussi  400 22023
+WARNING: password file "/dev/null" is not a plain file
+X01-JPY                Réussi  200 code=None
+X02-JPY                Réussi  200 code=None
+X03-JPY                Réussi  400 code=23514
+X04-JPY                Réussi  400 code=22023
+X05-JPY                Réussi  400 code=22023
+X06-JPY                Réussi  400 code=22023
+X07-JPY                Réussi  400 code=22P02
+X08-JPY                Réussi  400 22023
+X09-JPY                Réussi  409 23503
+X10-JPY                Réussi  spent='9007199254742193' restant='-9007199254692193' cash='-9007199254742193' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+T01-JPY                Réussi  200 code=None
+T02-JPY                Réussi  200 code=None
+T03-JPY                Réussi  400 code=23514
+T04-JPY                Réussi  400 code=23514
+T05-JPY                Réussi  400 code=22023
+T06-JPY                Réussi  400 code=22023
+T07-JPY                Réussi  409 code=23503
+T08-JPY                Réussi  409 code=23503
+T09-JPY                Réussi  400 code=23514
+T10-JPY                Réussi  400 code=22023
+T11-JPY                Réussi  400 code=22023
+T12-JPY                Réussi  200/200 même=True ; 409 23505
+T13-JPY                Réussi  reserve='6100' env='43900' interne='-6100' cash='0' nombres=[]
+WARNING: password file "/dev/null" is not a plain file
+M01-JPY                Réussi  conversions={'12.34': 'REFUS:Too many decimal places', '12': '12', '0.5': 'REFUS:Too many decimal places', '1e3': 'REFUS:Invalid amount', '1
+M02-JPY                Réussi  400 22023
+S01-JPY                Réussi  JPY
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+A01-post_contribution  Réussi  401 42501
+A02-post_contribution  Réussi  401 PGRST301
+A03-post_contribution  Réussi  401 PGRST301
+A04-post_contribution  Réussi  403 42501 {"code":"42501","details":null,"hint":null,"message":"Not authorized for this ho
+A05-post_contribution  Réussi  403 42501
+A01-post_expense       Réussi  401 42501
+A02-post_expense       Réussi  401 PGRST301
+A03-post_expense       Réussi  401 PGRST301
+A04-post_expense       Réussi  403 42501 {"code":"42501","details":null,"hint":null,"message":"Not authorized for this ho
+A05-post_expense       Réussi  403 42501
+A01-post_transfer      Réussi  401 42501
+A02-post_transfer      Réussi  401 PGRST301
+A03-post_transfer      Réussi  401 PGRST301
+A04-post_transfer      Réussi  403 42501 {"code":"42501","details":null,"hint":null,"message":"Not authorized for this ho
+A05-post_transfer      Réussi  403 42501
+A01-get_envelope_snapshot Réussi  401 42501
+A02-get_envelope_snapshot Réussi  401 PGRST301
+A03-get_envelope_snapshot Réussi  401 PGRST301
+A04-get_envelope_snapshot Réussi  200 {"asOf": "2026-12-01T16:12:19.797932+01:00", "scope": "common", "period": null, "currency": null, "position": null, "envelopes": [], "ho
+A06                    Réussi  404 PGRST202
+A07                    Réussi  406 PGRST106
+A08                    Réussi  404 PGRST202
+A09                    Réussi  403 42501
+A10                    Réussi  403 {"code":"42501","details":null,"hint":null,"message":"permis
+A11                    Réussi  200 []
+A12                    Réussi  401 42501
+A13                    Réussi  403 {"code":"42501","details":null,"hint":null,"message":"permis
+A14                    Réussi  200 rpc=['/rpc/armor', '/rpc/dearmor', '/rpc/gen_random_uuid', '/rpc/gen_salt', '/rpc/pgp_armor_headers', '/rpc/pgp_key_id']
+K01-orig               Échoué  42/43 ; écarts=[('snap-stranger', 'CONTRACT_VIOLATION $.currency: valeur hors énumération (null)')]
+K02-orig               Réussi  200 erreurs ; codes=['FORBIDDEN', 'IDEMPOTENCY_MISMATCH', 'NOT_FOUND', 'SERVER', 'SESSION_EXPIRED', 'VALIDATION'] ; fuites=0
+K03-orig               Échoué  14/19 conformes ; écarts=[('err-222', 401, 'UNAUTHENTICATED', 'FORBIDDEN'), ('err-227', 401, 'UNAUTHENTICATED', 'FORBIDDEN'), ('err-232', 40
+K01-r4                 Réussi  43/43 ; écarts=[]
+K02-r4                 Réussi  200 erreurs ; codes=['FORBIDDEN', 'IDEMPOTENCY_MISMATCH', 'NOT_FOUND', 'SERVER', 'SESSION_EXPIRED', 'UNAUTHENTICATED', 'VALIDATION'] ; fuite
+K03-r4                 Réussi  19/19 conformes ; écarts=[]
+WARNING: password file "/dev/null" is not a plain file
+WARNING: password file "/dev/null" is not a plain file
+{"bilan": {"Réussi": 302, "Constat (R4-08 reproduit sur 3.3)": 1, "Constat (ERR-02 reproduit sur 3.3)": 1}, "destruction": "détruite", "base_restante": 0, "catalogue": "4412d3d70bb9fcf9", "lot3_m2": 0}
