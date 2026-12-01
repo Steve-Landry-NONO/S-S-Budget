@@ -1,4 +1,14 @@
-# Contrat DuoBackend — v3 (`3.3.0-candidate`)
+# Contrat DuoBackend — v3 (`3.4.0-candidate`)
+
+> **3.4.0-candidate (R4, 01/12/2026, PR draft, non fusionnée).** Corrections C26-01 à C26-05, ERR-02, R4-01 à R4-08,
+> R4-LIM-04 et R4-LIM-05 ; voir `COMPATIBILITY.md`.
+> **Raccordement réel :** n'utiliser que `readFundsSnapshot` / `readEnvelopeSnapshot` (contexte authentifié complet), puis
+> `EnvelopeCache.commitForDisplay` (afficher uniquement l'objet qu'il renvoie), `errorFromPostgrest(e, { httpStatus })` et
+> `transportFailure(sent)`. Les formes `fromSql*` sont réservées aux fixtures et outils de qualification.
+> **R4-INT-01 — interdit :** activer `reconcileUncertain` en environnement réel tant que le serveur ne garantit pas la
+> consultation du statut des opérations et une idempotence durable (décision du propriétaire du 01/12/2026). Le contrat
+> l'impose (`RECONCILE_REAL_ENVIRONMENT.allowed = false`, `assertReconcileEnvironment('real')` et `environment: 'real'`
+> échouent). Usage limité au mock et aux tests ; une commande au résultat inconnu est remontée à l'utilisateur.
 
 **Statut : candidat de référence sur fixtures (R-D1).** Ce contrat n'est relié à aucun backend réel. Aucun écran React Native n'est modifié par ce dossier.
 
